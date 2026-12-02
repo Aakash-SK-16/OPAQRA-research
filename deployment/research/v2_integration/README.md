@@ -1,0 +1,17 @@
+# Phase 28.5.4: isolated Proof V2 integration
+
+Use from the `research/core-hardening` worktree after the Phase 28.5.3 regression tests pass. This is not an upgrade of the running RC1 deployment. No existing runtime keys, DBs, ports, image tags, or Compose projects are used. The runner requires non-root local Docker, the existing Python venv (requests, cryptography, fastapi and ollama installed), and the migrated source. No Ollama server/model inference required. Docker image build may download base images and Python dependencies; the original Dockerfiles' dependency constraints are retained, so builds are not fully pinned/reproducible.
+
+```
+PY="$HOME/Desktop/OPAQRA/.venv/bin/python"
+"$PY" -B deployment/research/v2_integration/test_integration.py
+"$PY" -B deployment/research/v2_integration/run_integration.py --check
+"$PY" -B deployment/research/v2_integration/run_integration.py --execute
+"$PY" -B deployment/research/v2_integration/run_integration.py --summary
+```
+
+The runner copies an explicit source allowlist into a fresh private lab, rewrites the base image references in the copied Dockerfiles to unique tags, and builds four images. It provisions the original synthetic fixture, independent resource/agent/admin keys and empty stage state outside the build contexts. Three real stage services use Docker-assigned loopback ports and project-scoped networks. The direct client exercises V1 rejection, wrong resource rejection, header tampering, nonce replay, duplicate initialization, wrong/consumed stage references, early receipt rejection, and valid completion plus signature-verified repeatable receipt. Then the actual isolated SDK and actual MCP stdio test each execute one separate workflow. Each must have exactly one admission per resource and two exact pending notifications. Aggregate state must contain exactly three completed stages per resource and six notification outbox rows. Quotas are not changed; no automatic retries. The isolated SDK probe checks selected Linux isolation properties but omits the model gateway and AI inference.
+
+Reports (mode 0600) in `~/.opaqra-research/v2-integration/` record source hashes, image IDs, HTTP statuses and outcomes; no ticket or reference values. Private lab directories contain disposable synthetic data and private keys; never upload them. The runner attempts scoped `docker compose down --remove-orphans` in finally, and deliberately retains its lab and uniquely tagged images for diagnostics. Cleanup failure is distinct from workflow success. On failure do not rerun blindly; inspect the exact project named in output. For example, substitute the exact printed name and path in `docker compose -p NAME -f LAB/compose.json ps -a` and `docker compose -p NAME -f LAB/compose.json logs --tail 80`. Never run these commands with the existing RC1 project. Share only summary and non-sensitive error lines, not keys, ticket files, raw responses or database contents. No existing project or image is pruned.
+
+Offline validation covers generated Compose layout, allowlisted build context, base tag substitution, exact output and state verification. Docker execution is unverified until run on the target machine. This is integration evidence, not formal verification or full AI workflow validation. The host direct probe uses actual proof classes and raw HTTP rather than the fixed-port host SDK; its SDK migration was tested separately. Query binding, transport identity and arbitrary in-flight recovery remain out of scope.

@@ -1,0 +1,64 @@
+
+x-worker: &worker
+
+  build:
+    context: .
+    dockerfile: Dockerfile.flow
+
+  image: opaqra-flow-worker:local
+
+  user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+
+  read_only: true
+
+  network_mode: none
+
+  tmpfs:
+    - /tmp
+
+  cap_drop:
+    - ALL
+
+  security_opt:
+    - no-new-privileges:true
+
+  mem_limit: 128m
+
+  pids_limit: 64
+
+  restart: "no"
+
+
+services:
+
+  hr:
+
+    <<: *worker
+
+    environment:
+      OPAQRA_ROLE: hr
+
+    volumes:
+      - ./deployment/flow-data/hr.db:/resource/private.db:ro
+
+
+  payroll:
+
+    <<: *worker
+
+    environment:
+      OPAQRA_ROLE: payroll
+
+    volumes:
+      - ./deployment/flow-data/payroll.db:/resource/private.db:ro
+
+
+  notification:
+
+    <<: *worker
+
+    environment:
+      OPAQRA_ROLE: notification
+
+    volumes:
+      - ./deployment/flow-data/notification.db:/resource/private.db:ro

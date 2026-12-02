@@ -1,0 +1,78 @@
+# Always combine with compose.stage.yml under project opaqra-stage.
+services:
+  hr:
+    networks:
+      - agent-hr
+  payroll:
+    networks:
+      - agent-payroll
+  notification:
+    networks:
+      - agent-notification
+  model-gateway:
+    build:
+      context: .
+      dockerfile: deployment/isolated-agent/Dockerfile.gateway
+    image: opaqra-model-gateway:local
+    user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    networks:
+      - agent-model
+      - model-egress
+  agent:
+    profiles: [isolated-agent]
+    build:
+      context: .
+      dockerfile: deployment/isolated-agent/Dockerfile.agent
+      args:
+        OLLAMA_VERSION: "${OPAQRA_OLLAMA_VERSION:?Set OPAQRA_OLLAMA_VERSION before using this compose file}"
+    image: opaqra-isolated-agent:local
+    user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 64
+    environment:
+      OLLAMA_HOST: http://model-gateway:11434
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      HOME: /tmp
+    volumes:
+      - type: bind
+        source: ./.opaqra_lab/agent_private.pem
+        target: /app/.opaqra_lab/agent_private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.opaqra_lab/staged_workflow_ticket.json
+        target: /app/.opaqra_lab/staged_workflow_ticket.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - agent-hr
+      - agent-payroll
+      - agent-notification
+      - agent-model
+networks:
+  agent-hr:
+    internal: true
+  agent-payroll:
+    internal: true
+  agent-notification:
+    internal: true
+  agent-model:
+    internal: true
+  model-egress:
+    driver: bridge

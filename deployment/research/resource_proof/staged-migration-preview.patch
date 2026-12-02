@@ -1,0 +1,71 @@
+diff --git a/sdk/staged_client.py b/sdk/staged_client.py
+index 9430f83..4fae8c9 100644
+--- a/sdk/staged_client.py
++++ b/sdk/staged_client.py
+@@ -5,7 +5,7 @@ import requests
+ 
+ from cryptography.hazmat.primitives import serialization
+ 
+-from opaqra_core.proof import RequestSigner, canonical
++from opaqra_core.proof import ResourceRequestSigner, canonical
+ 
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+@@ -34,7 +34,10 @@ class StagedWorkflowClient:
+             password=None
+         )
+ 
+-        self.signer = RequestSigner(private_key)
++        self.signers = {
++            role: ResourceRequestSigner(private_key, role.upper() + "_SERVICE")
++            for role in ("hr", "payroll", "notification")
++        }
+ 
+     def request(self, stage, reference=None):
+ 
+@@ -49,7 +52,8 @@ class StagedWorkflowClient:
+ 
+         body = canonical(payload)
+ 
+-        headers = self.signer.sign(
++        role = "hr" if stage == "start" else stage
++        headers = self.signers[role].sign(
+             "POST",
+             endpoint,
+             body
+@@ -59,7 +63,8 @@ class StagedWorkflowClient:
+             f"http://127.0.0.1:{port}{endpoint}",
+             data=body,
+             headers=headers,
+-            timeout=40
++            timeout=40,
++            allow_redirects=False
+         )
+ 
+         return response.status_code, response.json()
+diff --git a/services/stage_api.py b/services/stage_api.py
+index e991cea..2d33f90 100644
+--- a/services/stage_api.py
++++ b/services/stage_api.py
+@@ -18,7 +18,7 @@ from cryptography.exceptions import InvalidSignature
+ import api as legacy
+ 
+ from opaqra_core.handoff import canonical
+-from opaqra_core.proof import RequestVerifier
++from opaqra_core.proof import ResourceRequestVerifier
+ from opaqra_core.stage_bound import BoundedStageRegistry, BudgetExceeded
+ 
+ from worker import (
+@@ -47,9 +47,10 @@ agent_fingerprint = hashlib.sha256(
+     agent_key_bytes
+ ).hexdigest()
+ 
+-verifier = RequestVerifier(
++verifier = ResourceRequestVerifier(
+     legacy.public_key("agent_signing.pem"),
+-    STATE / "stage_nonces.db"
++    STATE / "stage_nonces.db",
++    RESOURCE
+ )
+ 
+ app = FastAPI(

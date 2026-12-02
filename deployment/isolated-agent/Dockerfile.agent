@@ -1,0 +1,10 @@
+FROM opaqra-stage:local
+USER root
+WORKDIR /app
+ARG OLLAMA_VERSION
+RUN python -m pip install --no-cache-dir "ollama==${OLLAMA_VERSION}" \
+ && mkdir -p /app/agents /app/sdk /app/.opaqra_lab
+COPY agents/staged_agent.py /app/agents/staged_agent.py
+COPY deployment/isolated-agent/staged_client.py /app/sdk/staged_client.py
+COPY deployment/isolated-agent/check_isolation.py /app/check_isolation.py
+CMD ["python", "-m", "agents.staged_agent"]

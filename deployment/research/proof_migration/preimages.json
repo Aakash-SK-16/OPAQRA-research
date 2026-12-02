@@ -1,0 +1,12 @@
+{
+  "deployment/benchmark/adversarial.py": "f44dd3551763e2869f014a42592b5e28bb7e7810a4ee9667e119f35dda87ab83",
+  "deployment/benchmark/confidentiality.py": "cdf1224e5d533d6b8054040355d1937259db8fda21111aebff87f825bb7342cf",
+  "deployment/benchmark/live_benchmark.py": "56b6a69fc2c48355b675d96e20bbd879a8640b2d2cf8b9f09c0451fe5c292c03",
+  "deployment/isolated-agent/staged_client.py": "733f1ebee7279db58f5169723d059921dd3e798a674dde93a472f1f3dffc9a3c",
+  "deployment/recover/test_live_handoff.py": "9975335e1db1359d3e208338b4104671b17b09d948986d1d88ed4328497e9596",
+  "deployment/recover/test_live_receipt.py": "b93fa0a1306263ab1ec3b6e61839d8ae64288df2c9bda498be029c67d9c229e9",
+  "opaqra_core/proof.py": "a7fee0c87f6c05b38cb8e7cd455b997527d1f480d90019e500570419cac99f1b",
+  "sdk/staged_client.py": "de24e2db610dd94220dcd2558a2733cbf1dc8b9226ed38b686b069f1c43142a9",
+  "services/stage_api.py": "6204fcde5a6c1955503d9a2c6c9d0b07fd09105fd181974cbde8056152d3141a",
+  "test_stage_api.py": "81826125d5904b660162a689c199ebc84f942474357ce1c8cbc91aaa97660967"
+}

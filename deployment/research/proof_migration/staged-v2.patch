@@ -1,0 +1,274 @@
+diff --git a/deployment/benchmark/adversarial.py b/deployment/benchmark/adversarial.py
+index fd194fb..90eb7a3 100644
+--- a/deployment/benchmark/adversarial.py
++++ b/deployment/benchmark/adversarial.py
+@@ -88,7 +88,7 @@ def main():
+     from cryptography.hazmat.primitives import serialization
+     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+     sys.path.insert(0, str(ROOT))
+-    from opaqra_core.proof import RequestSigner
++    from opaqra_core.proof import StagedRequestSigner
+     ticket = json.loads((ROOT/'.opaqra_lab/staged_workflow_ticket.json').read_text())
+     claims = ticket['payload']
+     pub = ROOT/'deployment/flow-keys/public'
+@@ -99,12 +99,12 @@ def main():
+     key = serialization.load_pem_private_key((ROOT/'.opaqra_lab/agent_private.pem').read_bytes(),password=None)
+     agent_pub = serialization.load_pem_public_key((pub/'agent_signing.pem').read_bytes())
+     agent_pub.verify(key.sign(b'OPAQRA benchmark identity check'),b'OPAQRA benchmark identity check')
+-    signer = RequestSigner(key)
+-    wrong = RequestSigner(Ed25519PrivateKey.generate())
++    signer = StagedRequestSigner(key)
++    wrong = StagedRequestSigner(Ed25519PrivateKey.generate())
+     wid = claims['workflow_id']
+     def state(): return snapshot(ROOT,wid)
+     verify_state(state(),False)
+-    report = {'schema':'OPAQRA-ADVERSARIAL-V1','run_id':uuid.uuid4().hex,'started_at_epoch':time.time(), 'outcome':'INCOMPLETE','cases':[]}
++    report = {'schema':'OPAQRA-ADVERSARIAL-V1','run_id':uuid.uuid4().hex,'started_at_epoch':time.time(), 'proof_protocol':'OPAQRA-POP-V2','outcome':'INCOMPLETE','cases':[]}
+     try:
+         with requests.Session() as session:
+             session.trust_env = False
+diff --git a/deployment/benchmark/confidentiality.py b/deployment/benchmark/confidentiality.py
+index 21f1a41..902310b 100644
+--- a/deployment/benchmark/confidentiality.py
++++ b/deployment/benchmark/confidentiality.py
+@@ -58,7 +58,7 @@ def live():
+     from cryptography.hazmat.primitives import serialization
+     from live_benchmark import ROUTES, ROLES, ROOT as BENCH_ROOT, validate, snapshot, verify_state
+     sys.path.insert(0,str(ROOT))
+-    from opaqra_core.proof import RequestSigner
++    from opaqra_core.proof import StagedRequestSigner
+     # Validate precisely the same fixed authorization used by the deployed benchmark.
+     ticket=json.loads((ROOT/'.opaqra_lab/staged_workflow_ticket.json').read_text())
+     claims=ticket['payload']; wid=claims['workflow_id']
+@@ -68,7 +68,7 @@ def live():
+     if any(claims.get(k)!=v for k,v in expected.items()) or claims['expires_at']-time.time()<180:
+         raise ValueError('Fresh fixed-policy authorization required')
+     key=serialization.load_pem_private_key((ROOT/'.opaqra_lab/agent_private.pem').read_bytes(),password=None)
+-    signer=RequestSigner(key)
++    signer=StagedRequestSigner(key)
+     verify_state(snapshot(BENCH_ROOT,wid),False)
+     seen=set(); ref=None; transcript=[]; body_bytes=0
+     with requests.Session() as session:
+diff --git a/deployment/benchmark/live_benchmark.py b/deployment/benchmark/live_benchmark.py
+index 2e9e79e..87c9520 100644
+--- a/deployment/benchmark/live_benchmark.py
++++ b/deployment/benchmark/live_benchmark.py
+@@ -90,7 +90,7 @@ def run():
+     import requests
+     from cryptography.hazmat.primitives import serialization
+     sys.path.insert(0, str(ROOT))
+-    from opaqra_core.proof import RequestSigner
++    from opaqra_core.proof import StagedRequestSigner
+     ticket = json.loads((ROOT / '.opaqra_lab/staged_workflow_ticket.json').read_text())
+     claims = ticket['payload']
+     wid = claims['workflow_id']
+@@ -99,11 +99,11 @@ def run():
+     if any(claims.get(k) != v for k, v in {'protocol':'OPAQRA-STAGED-V1','principal':'AGENT001','department':'Engineering','operation':'prepare_bonus_notifications','bonus_percent':10}.items()) or claims['expires_at'] - time.time() < 180:
+         raise ValueError('Fresh fixed-policy authorization required')
+     key = serialization.load_pem_private_key((ROOT / '.opaqra_lab/agent_private.pem').read_bytes(), password=None)
+-    signer = RequestSigner(key)
++    signer = StagedRequestSigner(key)
+     verify_state(snapshot(ROOT, wid), False)
+     report = {'schema': 'OPAQRA-LIVE-BENCHMARK-V1', 'run_id': uuid.uuid4().hex, 'started_at_epoch': time.time(),
+               'platform': platform.system(), 'machine': platform.machine(), 'python': platform.python_version(),
+-              'mode':'host_signed_http_no_ai', 'outcome':'INCOMPLETE', 'calls': []}
++              'proof_protocol':'OPAQRA-POP-V2', 'mode':'host_signed_http_no_ai', 'outcome':'INCOMPLETE', 'calls': []}
+     seen = set()
+     ref = None
+     try:
+@@ -156,7 +156,7 @@ def summary():
+     reports = [json.loads(p.read_text()) for p in sorted(REPORTS.glob('*.json'))]
+     reports = [r for r in reports if r.get('schema') == 'OPAQRA-LIVE-BENCHMARK-V1']
+     ok = [r for r in reports if r['outcome'] == 'COMPLETED']
+-    out = {'attempts_recorded':len(reports), 'completed':len(ok), 'incomplete':len(reports)-len(ok), 'mode':'host_signed_http_no_ai'}
++    out = {'attempts_recorded':len(reports), 'completed':len(ok), 'incomplete':len(reports)-len(ok), 'proof_protocol':'OPAQRA-POP-V2', 'mode':'host_signed_http_no_ai'}
+     if ok:
+         out['workflow'] = stats([r['workflow_ms'] for r in ok])
+         out['stages'] = {name:stats([c['latency_ms'] for r in ok for c in r['calls'] if c['stage']==name]) for name, *_ in ROUTES}
+diff --git a/deployment/isolated-agent/staged_client.py b/deployment/isolated-agent/staged_client.py
+index cfa87ad..bd2567e 100644
+--- a/deployment/isolated-agent/staged_client.py
++++ b/deployment/isolated-agent/staged_client.py
+@@ -2,7 +2,7 @@
+ from pathlib import Path
+ import requests
+ from cryptography.hazmat.primitives import serialization
+-from opaqra_core.proof import RequestSigner, canonical
++from opaqra_core.proof import StagedRequestSigner, canonical
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+ 
+@@ -18,7 +18,7 @@ class StagedWorkflowClient:
+         self.ticket = ticket
+         key = serialization.load_pem_private_key(
+             (ROOT / '.opaqra_lab/agent_private.pem').read_bytes(), password=None)
+-        self.signer = RequestSigner(key)
++        self.signer = StagedRequestSigner(key)
+         self.session = requests.Session()
+         self.session.trust_env = False
+ 
+diff --git a/deployment/recover/test_live_handoff.py b/deployment/recover/test_live_handoff.py
+index 2acd2fe..a89b819 100644
+--- a/deployment/recover/test_live_handoff.py
++++ b/deployment/recover/test_live_handoff.py
+@@ -6,7 +6,7 @@ from cryptography.hazmat.primitives import serialization
+ from recover_handoff import rotate, read_state, canonical, digest, require_stopped
+ ROOT=Path(__file__).resolve().parents[2]
+ sys.path.insert(0,str(ROOT))
+-from opaqra_core.proof import RequestSigner
++from opaqra_core.proof import StagedRequestSigner
+ from sdk.staged_client import StagedWorkflowClient
+ COMPOSE=['docker','compose','-p','opaqra-stage','-f','compose.stage.yml','-f','compose.agent-isolation.yml','-f','compose.mcp.yml']
+ ROLES=['hr','payroll','notification']
+@@ -29,7 +29,7 @@ def main():
+     public.verify(admin.sign(b'OPAQRA recovery key check'),b'OPAQRA recovery key check')
+     agent_pub=(keys/'public/agent_signing.pem').read_bytes()
+     agent=serialization.load_pem_private_key((lab/'agent_private.pem').read_bytes(),password=None)
+-    signer=RequestSigner(agent)
++    signer=StagedRequestSigner(agent)
+     def state(role): return read_state(STATE,role,wid)
+     with requests.Session() as s:
+         s.trust_env=False
+diff --git a/deployment/recover/test_live_receipt.py b/deployment/recover/test_live_receipt.py
+index 77feb43..6a2db02 100644
+--- a/deployment/recover/test_live_receipt.py
++++ b/deployment/recover/test_live_receipt.py
+@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives import serialization
+ ROOT = Path(__file__).resolve().parents[2]
+ sys.path.insert(0,str(ROOT))
+ from opaqra_core.completion_receipt import canonical, digest
+-from opaqra_core.proof import RequestSigner
++from opaqra_core.proof import StagedRequestSigner
+ from sdk.staged_client import StagedWorkflowClient
+ COMPOSE = ['docker','compose','-p','opaqra-stage','-f','compose.stage.yml','-f','compose.agent-isolation.yml','-f','compose.mcp.yml']
+ RECEIPT = '/stage/notification/receipt'
+@@ -28,7 +28,7 @@ def main():
+     ticket=json.loads((ROOT/'.opaqra_lab/staged_workflow_ticket.json').read_text()); claims=ticket['payload']; wid=claims['workflow_id']
+     assert claims['expires_at']-time.time()>90, 'Generate a fresh ticket first'
+     key=serialization.load_pem_private_key((ROOT/'.opaqra_lab/agent_private.pem').read_bytes(),password=None)
+-    signer=RequestSigner(key)
++    signer=StagedRequestSigner(key)
+     public=serialization.load_pem_public_key((ROOT/'deployment/flow-keys/public/notification_signing.pem').read_bytes())
+     with requests.Session() as session:
+         session.trust_env=False
+diff --git a/opaqra_core/proof.py b/opaqra_core/proof.py
+index fac9c56..923899f 100644
+--- a/opaqra_core/proof.py
++++ b/opaqra_core/proof.py
+@@ -249,3 +249,26 @@ class ResourceRequestVerifier(RequestVerifier):
+             return False, "Proof storage unavailable"
+         except (KeyError, ValueError, TypeError, AttributeError):
+             return False, "Missing or malformed proof"
++
++
++class StagedRequestSigner:
++    """V2 only; fixed, trusted local staged POST routes, no fallback."""
++
++    ROUTES = {
++        "/stage/hr/start": "HR_SERVICE",
++        "/stage/hr/execute": "HR_SERVICE",
++        "/stage/payroll/execute": "PAYROLL_SERVICE",
++        "/stage/notification/execute": "NOTIFICATION_SERVICE",
++        "/stage/notification/receipt": "NOTIFICATION_SERVICE",
++    }
++
++    def __init__(self, private_key):
++        self.signers = {
++            resource: ResourceRequestSigner(private_key, resource)
++            for resource in PROOF_RESOURCES
++        }
++
++    def sign(self, method, path, body):
++        if method != "POST" or path not in self.ROUTES:
++            raise ValueError("Unrecognized staged proof route")
++        return self.signers[self.ROUTES[path]].sign(method, path, body)
+diff --git a/sdk/staged_client.py b/sdk/staged_client.py
+index 9430f83..019e930 100644
+--- a/sdk/staged_client.py
++++ b/sdk/staged_client.py
+@@ -5,7 +5,7 @@ import requests
+ 
+ from cryptography.hazmat.primitives import serialization
+ 
+-from opaqra_core.proof import RequestSigner, canonical
++from opaqra_core.proof import StagedRequestSigner, canonical
+ 
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+@@ -34,7 +34,7 @@ class StagedWorkflowClient:
+             password=None
+         )
+ 
+-        self.signer = RequestSigner(private_key)
++        self.signer = StagedRequestSigner(private_key)
+ 
+     def request(self, stage, reference=None):
+ 
+@@ -59,7 +59,8 @@ class StagedWorkflowClient:
+             f"http://127.0.0.1:{port}{endpoint}",
+             data=body,
+             headers=headers,
+-            timeout=40
++            timeout=40,
++            allow_redirects=False
+         )
+ 
+         return response.status_code, response.json()
+diff --git a/services/stage_api.py b/services/stage_api.py
+index e991cea..2d33f90 100644
+--- a/services/stage_api.py
++++ b/services/stage_api.py
+@@ -18,7 +18,7 @@ from cryptography.exceptions import InvalidSignature
+ import api as legacy
+ 
+ from opaqra_core.handoff import canonical
+-from opaqra_core.proof import RequestVerifier
++from opaqra_core.proof import ResourceRequestVerifier
+ from opaqra_core.stage_bound import BoundedStageRegistry, BudgetExceeded
+ 
+ from worker import (
+@@ -47,9 +47,10 @@ agent_fingerprint = hashlib.sha256(
+     agent_key_bytes
+ ).hexdigest()
+ 
+-verifier = RequestVerifier(
++verifier = ResourceRequestVerifier(
+     legacy.public_key("agent_signing.pem"),
+-    STATE / "stage_nonces.db"
++    STATE / "stage_nonces.db",
++    RESOURCE
+ )
+ 
+ app = FastAPI(
+diff --git a/test_stage_api.py b/test_stage_api.py
+index d017f5d..4bcdb0e 100644
+--- a/test_stage_api.py
++++ b/test_stage_api.py
+@@ -11,7 +11,7 @@ import requests
+ from cryptography.hazmat.primitives import serialization
+ 
+ from opaqra_core.proof import (
+-    RequestSigner,
++    StagedRequestSigner,
+     canonical
+ )
+ 
+@@ -39,7 +39,7 @@ agent = load_private(
+     LAB / "agent_private.pem"
+ )
+ 
+-signer = RequestSigner(agent)
++signer = StagedRequestSigner(agent)
+ 
+ fingerprint = hashlib.sha256(
+     (
+@@ -91,7 +91,8 @@ def post(port, endpoint, reference=None,
+         f"http://127.0.0.1:{port}{endpoint}",
+         data=body,
+         headers=headers,
+-        timeout=40
++        timeout=40,
++        allow_redirects=False
+     )
+ 
+     elapsed = (

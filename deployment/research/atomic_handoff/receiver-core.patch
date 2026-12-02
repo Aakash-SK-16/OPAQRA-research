@@ -1,0 +1,111 @@
+diff --git a/opaqra_core/handoff.py b/opaqra_core/handoff.py
+index 83c35d4..dd20579 100644
+--- a/opaqra_core/handoff.py
++++ b/opaqra_core/handoff.py
+@@ -174,7 +174,7 @@ class HandoffEngine:
+             "signature": signature.hex()
+         }
+ 
+-    def open(
++    def _authenticate(
+         self,
+         envelope,
+         sender_public_key,
+@@ -268,6 +268,23 @@ class HandoffEngine:
+                 "Malformed handoff"
+             ) from None
+ 
++        return header, payload
++
++    def open(
++        self,
++        envelope,
++        sender_public_key,
++        expected_sender,
++        expected_workflow,
++        expected_action
++    ):
++
++        header, payload = self._authenticate(
++            envelope, sender_public_key, expected_sender,
++            expected_workflow, expected_action
++        )
++        now = time.time()
++
+         # Consume the authenticated handoff atomically.
+ 
+         try:
+diff --git a/opaqra_core/stage_registry.py b/opaqra_core/stage_registry.py
+index d6f1e16..25d5c5c 100644
+--- a/opaqra_core/stage_registry.py
++++ b/opaqra_core/stage_registry.py
+@@ -47,49 +47,32 @@ class StageRegistry:
+             reference.encode("utf-8")
+         ).hexdigest()
+ 
+-    def issue(self, workflow_id, ticket_hash,
+-              principal, payload, expiry):
+-
+-        reference = (
+-            "opq_stage_"
+-            + secrets.token_urlsafe(32)
+-        )
+-
+-        expires_at = min(
+-            time.time() + 120,
+-            expiry
+-        )
+-
++    def _issue_in_transaction(self, conn, workflow_id, ticket_hash,
++                              principal, payload, expiry):
++        reference = "opq_stage_" + secrets.token_urlsafe(32)
++        expires_at = min(time.time() + 120, expiry)
+         if expires_at <= time.time():
+             raise ValueError("Authorization expired")
++        conn.execute("""
++            INSERT INTO stages
++            VALUES (?, ?, ?, ?, ?, ?, 'READY')
++        """, (
++            workflow_id, self.digest(reference), ticket_hash,
++            principal, json.dumps(payload), expires_at
++        ))
++        return reference
+ 
++    def issue(self, workflow_id, ticket_hash,
++              principal, payload, expiry):
+         try:
+-
+-            with closing(sqlite3.connect(
+-                self.db_path,
+-                timeout=10
+-            )) as conn:
+-
++            with closing(sqlite3.connect(self.db_path, timeout=10)) as conn:
+                 with conn:
+-
+-                    conn.execute("""
+-                        INSERT INTO stages
+-                        VALUES (?, ?, ?, ?, ?, ?, 'READY')
+-                    """, (
+-                        workflow_id,
+-                        self.digest(reference),
+-                        ticket_hash,
+-                        principal,
+-                        json.dumps(payload),
+-                        expires_at
+-                    ))
+-
++                    reference = self._issue_in_transaction(
++                        conn, workflow_id, ticket_hash,
++                        principal, payload, expiry
++                    )
+         except sqlite3.IntegrityError:
+-
+-            raise ValueError(
+-                "Stage already initialized"
+-            ) from None
+-
++            raise ValueError("Stage already initialized") from None
+         return reference
+ 
+     def consume(self, reference, workflow_id,

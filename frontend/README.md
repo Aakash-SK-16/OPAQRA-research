@@ -1,0 +1,2 @@
+# OPAQRA Lens
+Local Next.js + TypeScript telemetry interface. Run npm install, then npm run dev -- --hostname 127.0.0.1 --port 3000. Requires the existing collector and monitoring API on 127.0.0.1:8200. The fixed server-side proxy avoids browser CORS changes. No fake telemetry, no workflow mutation, no private keys, no external fonts. Session observations are held in browser memory. Links represent architecture, not live handoff tracing. The host collector remains privileged; this is not a production isolation boundary.

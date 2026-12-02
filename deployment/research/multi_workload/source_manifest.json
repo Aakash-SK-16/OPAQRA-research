@@ -1,0 +1,7 @@
+{
+  "opaqra_core/handoff.py": "e05a2a303bbb995133e111a3b688064ee861f2423ad7f0ebad469eeb98533cd3",
+  "opaqra_core/proof.py": "db564bb1e6bd52c8ac6f6d280d252ec00a2a877dcf6e86f5ca137a7b68f90c3c",
+  "opaqra_core/stage_registry.py": "85c4160ced0a569533f624e16232a7d4401f0d4b94efa5438e4479a82949810a",
+  "opaqra_core/stage_bound.py": "79c82262d833fcfe38d3ab8e5053a932dc77393a67a93bea55153415cfdf42a3",
+  "deployment/research/atomic_handoff/receiver.py": "47766070cb7e25e70b6d738f095e4a72f39e3a44502ba4ed714045aae68c94af"
+}

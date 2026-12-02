@@ -1,0 +1,139 @@
+
+x-resource: &resource
+
+  build:
+    context: .
+    dockerfile: Dockerfile.stage
+
+  image: opaqra-stage:local
+
+  user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+
+  read_only: true
+
+  tmpfs:
+    - /tmp
+
+  cap_drop:
+    - ALL
+
+  security_opt:
+    - no-new-privileges:true
+
+  mem_limit: 256m
+  pids_limit: 64
+  restart: "no"
+
+
+services:
+
+  hr:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: hr
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - stage_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8111"
+
+    ports:
+      - "127.0.0.1:8111:8111"
+
+    volumes:
+      - ./deployment/flow-data/hr.db:/resource/private.db:ro
+      - ./deployment/flow-keys/hr:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/stage-state/hr:/state
+
+    networks:
+      - hr-entry
+      - hr-payroll
+
+
+  payroll:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: payroll
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - stage_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8112"
+
+    ports:
+      - "127.0.0.1:8112:8112"
+
+    volumes:
+      - ./deployment/flow-data/payroll.db:/resource/private.db:ro
+      - ./deployment/flow-keys/payroll:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/stage-state/payroll:/state
+
+    networks:
+      - payroll-entry
+      - hr-payroll
+      - payroll-notification
+
+
+  notification:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: notification
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - stage_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8113"
+
+    ports:
+      - "127.0.0.1:8113:8113"
+
+    volumes:
+      - ./deployment/flow-data/notification.db:/resource/private.db:ro
+      - ./deployment/flow-keys/notification:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/stage-state/notification:/state
+
+    networks:
+      - notification-entry
+      - payroll-notification
+
+
+networks:
+
+  hr-entry:
+    driver: bridge
+
+  payroll-entry:
+    driver: bridge
+
+  notification-entry:
+    driver: bridge
+
+  hr-payroll:
+    internal: true
+
+  payroll-notification:
+    internal: true

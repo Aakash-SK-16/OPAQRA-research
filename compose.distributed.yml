@@ -1,0 +1,127 @@
+
+x-resource: &resource
+
+  build:
+    context: .
+    dockerfile: Dockerfile.distributed
+
+  image: opaqra-distributed:local
+
+  user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+
+  read_only: true
+
+  tmpfs:
+    - /tmp
+
+  cap_drop:
+    - ALL
+
+  security_opt:
+    - no-new-privileges:true
+
+  mem_limit: 256m
+
+  pids_limit: 64
+
+  restart: "no"
+
+
+services:
+
+  hr:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: hr
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - secure_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8101"
+
+    ports:
+      - "127.0.0.1:8101:8101"
+
+    volumes:
+      - ./deployment/flow-data/hr.db:/resource/private.db:ro
+      - ./deployment/flow-keys/hr:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/flow-state/hr:/state
+
+    networks:
+      - entry-network
+      - hr-payroll
+
+
+  payroll:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: payroll
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - secure_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8102"
+
+    volumes:
+      - ./deployment/flow-data/payroll.db:/resource/private.db:ro
+      - ./deployment/flow-keys/payroll:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/flow-state/payroll:/state
+
+    networks:
+      - hr-payroll
+      - payroll-notification
+
+
+  notification:
+
+    <<: *resource
+
+    environment:
+      OPAQRA_ROLE: notification
+
+    command:
+      - python
+      - -m
+      - uvicorn
+      - secure_api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8103"
+
+    volumes:
+      - ./deployment/flow-data/notification.db:/resource/private.db:ro
+      - ./deployment/flow-keys/notification:/keys/private:ro
+      - ./deployment/flow-keys/public:/keys/public:ro
+      - ./deployment/flow-state/notification:/state
+
+    networks:
+      - payroll-notification
+
+
+networks:
+
+  entry-network:
+    driver: bridge
+
+  hr-payroll:
+    internal: true
+
+  payroll-notification:
+    internal: true

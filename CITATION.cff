@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using this metadata."
+title: "OPAQRA: A Resource-Owned Opaque Reference Architecture for Confidential AI Agent Workflows"
+type: software
+authors:
+  - given-names: Aakash
+    family-names: SK
+    orcid: "https://orcid.org/0009-0000-7624-1984"
+abstract: "Research prototype for resource-owned confidential workflows coordinated through scoped opaque references, authenticated requests, atomic handoffs and restricted reference-delivery recovery."
+keywords:
+  - AI agent security
+  - access control
+  - distributed systems
+  - opaque references
+  - confidential workflows
+license: Apache-2.0

@@ -1,0 +1,25 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+RUN pip install --no-cache-dir \
+    fastapi \
+    uvicorn \
+    cryptography \
+    requests
+
+COPY opaqra_core/__init__.py ./opaqra_core/
+COPY opaqra_core/handoff.py ./opaqra_core/
+COPY opaqra_core/proof.py ./opaqra_core/
+COPY opaqra_core/workflow_reference.py ./opaqra_core/
+
+COPY services/distributed_worker.py /app/worker.py
+COPY services/distributed_api.py /app/api.py
+COPY services/secure_distributed_api.py /app/secure_api.py
+
+RUN mkdir -p /resource /state /keys/public /keys/private
+
+CMD ["python", "-m", "uvicorn", "secure_api:app", "--host", "0.0.0.0"]

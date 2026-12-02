@@ -1,0 +1,13 @@
+{
+  "opaqra_core/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "opaqra_core/handoff.py": "e05a2a303bbb995133e111a3b688064ee861f2423ad7f0ebad469eeb98533cd3",
+  "opaqra_core/proof.py": "db564bb1e6bd52c8ac6f6d280d252ec00a2a877dcf6e86f5ca137a7b68f90c3c",
+  "opaqra_core/stage_registry.py": "85c4160ced0a569533f624e16232a7d4401f0d4b94efa5438e4479a82949810a",
+  "opaqra_core/stage_bound.py": "79c82262d833fcfe38d3ab8e5053a932dc77393a67a93bea55153415cfdf42a3",
+  "deployment/research/atomic_handoff/receiver.py": "47766070cb7e25e70b6d738f095e4a72f39e3a44502ba4ed714045aae68c94af",
+  "deployment/research/multi_workload/workloads.py": "4cc20a87bf10145c02aaee82d6161a65b17596afb61ddfec718a10fd6b44a25b",
+  "deployment/research/multi_workload/run_workloads.py": "7985a20a78abf27239815a13fef9c2058c72610d86d886e0ea03e121c1f8518e",
+  "deployment/research/distributed_workloads/service.py": "081c2abd03827f09ebe119f24b074e84c61f2c012c4308782a46d01920165d35",
+  "deployment/research/distributed_workloads/run_distributed.py": "adf4e0bc83ae7589d2fd6005045183ea4f3d94a8820584f15b687b25d6265f8e",
+  "deployment/research/distributed_workloads/test_distributed.py": "1212f0f77b34572d11bcb87a12bbb7d381eb80fcc8e6f1bb53d418d5f2f72928"
+}

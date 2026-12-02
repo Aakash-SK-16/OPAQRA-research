@@ -1,0 +1,17 @@
+# Phase 28.6.3 — Recoverable reference delivery (research prototype)
+
+Requires Phase 28.6.2 atomic receiver and Phase 28.5.2 resource-bound proof. No production endpoints, database migrations or changes to existing source. Python 3.12+ and the project's cryptography dependency. Run from the research worktree:
+
+```
+python -B deployment/research/reference_delivery/test_recovery.py
+```
+
+`ReferenceRecovery` takes a provisioned `AtomicReceiver`, pinned administrator and agent Ed25519 public keys, and a recipient-local persistent nonce database. For synthetic experiments only. The existing V2 verifier constructor can initialize a missing nonce store; do not treat this prototype as a production storage-provisioning or recovery tool. Preserve trusted persistent storage and key identity. It cannot detect database rollback by a privileged attacker.
+
+An authorized administrator must independently establish predecessor COMPLETED status and current successor reference digest in trusted state before signing a recovery grant. The prototype verifies that attestation, not the predecessor database or proof of completion itself. Never issue a grant on unconfirmed predecessor state. There is no automatic grant issuer or network route. The test fixture creates synthetic signed attestations; it does not independently run the predecessor business operation.
+
+The request is canonical JSON bytes `{"ticket":...,"grant":...}`, signed using `ResourceRequestSigner` with method POST and `/stage/payroll/recover-reference` or `/stage/notification/recover-reference` as appropriate. The ticket uses existing OPAQRA-STAGED-V1 claims. The grant uses OPAQRA-REFERENCE-RECOVERY-V1 and binds workflow_id, ticket_hash (SHA256 of canonical ticket), principal, resource, predecessor, predecessor_status=COMPLETED, reference_hash (current successor digest), issued_at, expires_at (max 60 seconds lifetime). The administrator signs the canonical payload. The original ticket is independently validated, maximum lifetime 300 seconds, and must match the stage. The original stage expiry is never extended. The prototype is fixed to the existing Engineering bonus policy and AGENT001.
+
+Under BEGIN IMMEDIATE, the receiver requires a matching committed atomic handoff, READY and unexpired stage, correct ticket and principal, and absence of any admission or outbox row. It replaces only the reference hash; no plaintext reference is stored. It returns the fresh reference after commit. A stale grant cannot rotate again; a fresh V2 proof alone does not authorize another rotation. If recovery itself loses its response, an administrator may issue a new grant for the current digest before original expiry. The previous grant remains usable after pre-commit rollback only with a fresh proof nonce. Rotation and normal consumption serialize through the same DB writer lock. Recovery does not charge a quota or execute business logic; later consumption still uses the unchanged BoundedStageRegistry.
+
+The nonce admission and rotation are separate transactions. A rejected recovery can consume the proof nonce. If the original stage expired or is PROCESSING, UNCONFIRMED or COMPLETED, recovery is denied. This does not reconcile sender uncertainty, provide automatic redelivery, guarantee progress, prove distributed exactly-once execution, or establish physical power-loss durability. Do not apply to original RC1 runtime state. No production secrets or reports are needed by the tests.

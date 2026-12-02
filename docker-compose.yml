@@ -1,0 +1,83 @@
+
+services:
+
+  resource:
+    build:
+      context: .
+      dockerfile: Dockerfile.resource
+
+    container_name: opaqra-resource
+
+    user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+
+    volumes:
+      - ./datasets/enterprise.db:/app/datasets/enterprise.db:ro
+      - ./deployment/resource-state:/app/.opaqra_lab
+
+    networks:
+      - protected-network
+
+    read_only: true
+
+    tmpfs:
+      - /tmp
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 512m
+
+    restart: "no"
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+
+    container_name: opaqra-agent
+
+    user: "${OPAQRA_UID:-501}:${OPAQRA_GID:-20}"
+
+    environment:
+      OLLAMA_HOST: "http://host.docker.internal:11434"
+      OPAQRA_RESOURCE_URL: "http://resource:8001"
+
+    volumes:
+      - ./.opaqra_lab/agent_private.pem:/app/.opaqra_lab/agent_private.pem:ro
+      - ./.opaqra_lab/capabilities.json:/app/.opaqra_lab/capabilities.json:ro
+
+    networks:
+      - protected-network
+      - model-network
+
+    depends_on:
+      - resource
+
+    stdin_open: true
+    tty: true
+
+    read_only: true
+
+    tmpfs:
+      - /tmp
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 512m
+
+    restart: "no"
+
+networks:
+
+  protected-network:
+    internal: true
+
+  model-network:
+    driver: bridge

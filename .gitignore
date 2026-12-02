@@ -1,0 +1,81 @@
+
+.opaqra_lab/
+
+deployment/resource-state/
+
+deployment/flow-data/
+
+deployment/flow-keys/
+deployment/flow-state/
+.opaqra_lab/
+
+deployment/telemetry/
+
+deployment/stage-state/
+
+# OPAQRA RELEASE SECURITY
+
+# Python environments and generated files
+.venv/
+.venv-mcp/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Frontend dependencies and generated files
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# Credentials and cryptographic identities
+.opaqra_lab/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+operator_token
+*ticket*.json
+recovery-*.json
+
+# Resource databases and persistent state
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+deployment/flow-keys/
+deployment/flow-data/
+deployment/*-state/
+deployment/telemetry/
+
+# Local experimental results
+deployment/benchmark/results/
+deployment/benchmark/*-results/
+
+# Development backups
+frontend-app-backup*/
+lens-*-backup*/
+*.bak
+*.pre-*
+*.backup
+*.zip
+
+# Runtime logs and operating system files
+*.log
+*.log.*
+.DS_Store
+coverage/
+
+# Setup controller runtime lock
+/deployment/setup/.setup.lock
+
+# Setup controller runtime lock
+/deployment/setup/.setup.lock

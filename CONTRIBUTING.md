@@ -1,0 +1,3 @@
+# Contributing
+
+Use synthetic data and isolated local state. Read the architecture and security assumptions first. Open a non-sensitive issue describing the proposed change, affected component and test plan. Keep changes small, use a separate branch, and include regression tests. Do not rewrite frozen benchmark evidence or source fingerprints; label new experiments and preserve failures. Never include actual authorization material or private logs. Avoid claims of production security without evidence. Contributions must be original or appropriately authorized; contributors must have the right to submit their contributions under Apache-2.0 and disclose third-party terms. Report vulnerabilities privately, not through public issues.

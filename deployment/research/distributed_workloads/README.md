@@ -1,0 +1,17 @@
+# Phase 28.7.2 — Distributed multi-workload lab
+
+Research-only HTTP adapter with synthetic fixtures. Reuses the five hardened core sources and the policy/golden fixture sources verified by Phase 28.7.1. Existing RC1 and recovery API are not modified. No model inference, MCP, receipt, or recovery is exercised here. Service names are eligibility, calculation and notification; underlying signed resource/action labels remain the original HR/Payroll/Notification labels.
+
+Run from research/core-hardening using the existing host Python:
+
+    PY="$HOME/Desktop/OPAQRA/.venv/bin/python"
+    "$PY" -B deployment/research/distributed_workloads/test_distributed.py
+    "$PY" -B deployment/research/distributed_workloads/run_distributed.py --check
+    caffeinate -i "$PY" -B deployment/research/distributed_workloads/run_distributed.py --execute 3
+    "$PY" -B deployment/research/distributed_workloads/run_distributed.py --summary
+
+`--execute 1`, `2`, or `3` means workflows per workload/case, not per workload. Twelve separate groups (4 domains × 3 cases), each using fresh keys and state, at most three workflows under one principal per group. The unchanged rolling quota thus permits the planned operations without waiting. Fresh state across groups means this is not a long-running shared multi-tenant benchmark. Each completed group is checked after stopping its containers, including the full stage, admission, atomic handoff and outbox tables. Nine negative HTTP probes per group run outside the measured four-call workflow interval. The test suite runs actual separate Python subprocesses communicating over loopback, not container isolation. A separate test checks quota exhaustion with a fourth HR admission (leaves a READY stage in a disposable fixture). The Docker experiment does not run that fourth admission.
+
+The Docker build uses a unique image tag, source-only context and Python 3.12 slim plus cryptography (not pinned). Each group has a unique Compose project and dynamically assigned loopback ports. Mounts are restricted to each role's own facts, keys and state. Public agent/admin keys and adjacent peer verification/encryption keys are supplied to each role as needed. The host provisions and verifies all state, and is trusted. Synthetic fixture constants are in source and not secret; do not use real confidential data. The service is a research adapter using plain HTTP, not a production server. It does not offer TLS, general authorization, or generalized recovery. Handoff authorization relies on trusted provisioning, valid signed tickets and one administrator-issued ticket per workflow ID; legacy handoff format binds workflow/action/recipient, not ticket hash itself. Explicitly signed workload and case are checked against service-local configuration. Agent-facing responses are exact allowlists, not proof against timing or inference leakage.
+
+Reports under ~/.opaqra-research/distributed-workloads/ record source hashes, image ID, group results and aggregate metrics, without tokens or business records. `--summary` prints the latest report without per-group observations. A failed group is not counted as verified; the failure field records the exception type. Compose cleanup is scoped to each unique project, attempted in finally; a cleanup failure is a failed run. Images and synthetic lab directories remain for inspection. Do not upload keys, raw references or database files. Do not use global prune. Actual Docker execution must be verified on the target machine.

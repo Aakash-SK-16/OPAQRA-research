@@ -1,0 +1,8 @@
+# Direct dependency versions from the validated host environment.
+fastapi==0.165.0
+uvicorn==0.55.0
+cryptography==50.0.2
+requests==2.34.2
+ollama==0.6.3
+pydantic==2.14.4
+httpx==0.29.0

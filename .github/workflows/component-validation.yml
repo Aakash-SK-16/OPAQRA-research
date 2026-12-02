@@ -1,0 +1,36 @@
+name: Component validation
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  components:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+      - name: Verify and test
+        run: |
+          python -B release/validate.py --verify-only
+          python -m venv "$RUNNER_TEMP/opaqra-venv"
+          "$RUNNER_TEMP/opaqra-venv/bin/python" -m pip --isolated install -r release/requirements-component-tests.txt
+          "$RUNNER_TEMP/opaqra-venv/bin/python" -I -B release/validate.py --output "$RUNNER_TEMP/component-validation.json"
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.8.2'
+      - name: Install and typecheck
+        working-directory: frontend
+        run: |
+          npm ci
+          ./node_modules/.bin/tsc --noEmit

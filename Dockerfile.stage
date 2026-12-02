@@ -1,0 +1,16 @@
+FROM opaqra-distributed:local
+
+WORKDIR /app
+
+COPY opaqra_core/stage_registry.py ./opaqra_core/
+COPY services/stage_api.py /app/stage_api.py
+
+CMD ["python", "-m", "uvicorn", "stage_api:app", "--host", "0.0.0.0"]
+
+COPY opaqra_core/stage_bound.py ./opaqra_core/
+
+COPY opaqra_core/trace.py ./opaqra_core/
+
+COPY opaqra_core/trace_middleware.py ./opaqra_core/
+
+COPY opaqra_core/completion_receipt.py ./opaqra_core/
